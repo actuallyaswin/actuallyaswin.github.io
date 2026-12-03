@@ -36,37 +36,33 @@ const ViewLists = (() => {
             if (!groups.has(pub)) groups.set(pub, []);
             groups.get(pub).push(lst);
         }
-        // Named publications first (by display name), "Other" always last —
-        // matches AOTY's own pattern of appending its misc bucket at the end
-        // rather than interleaving it alphabetically.
+        // Publications A-Z with "Other" last (AOTY's own pattern). Within a
+        // publication: all-time lists A-Z, then annual lists newest year first.
+        const label = l => (l.short_name || l.name);
+        const year = l => parseInt((l.id.match(/(\d{4})$/) || [])[1], 10) || 0;
+        const order = (a, b) => {
+            const aa = a.list_type === 'annual', ba = b.list_type === 'annual';
+            if (aa !== ba) return aa ? 1 : -1;
+            return aa ? year(b) - year(a) : label(a).localeCompare(label(b));
+        };
         const keys = [...groups.keys()].filter(k => k !== OTHER_KEY)
             .sort((a, b) => (PUBLICATIONS[a]?.name || a).localeCompare(PUBLICATIONS[b]?.name || b));
         if (groups.has(OTHER_KEY)) keys.push(OTHER_KEY);
-        return keys.map(key => ({ key, lists: groups.get(key).sort((a, b) => b.total - a.total) }));
+        return keys.map(key => ({ key, lists: groups.get(key).sort(order) }));
     }
 
-    function _listCardHtml(lst) {
+    // One ledger row per list: stats-page typography (.bar-code/.bar-count/
+    // .bar-pct), a hairline rule underneath with a slightly thicker fill.
+    function _listRowHtml(lst) {
         const pct = lst.total ? Math.round((lst.heard / lst.total) * 100) : 0;
         const label = lst.short_name || lst.name;
-        const mainstream = lst.mainstream_mean != null
-            ? `<span class="pub-list-card-mainstream" title="Average Spotify popularity (0-100) of this list's artists">
-                   <i data-lucide="trending-up"></i>${Math.round(lst.mainstream_mean)}
-               </span>`
-            : '';
         return `
-            <a class="pub-list-card" href="?view=list&id=${encodeURIComponent(lst.id)}"
+            <a class="ledger-row" href="?view=list&id=${encodeURIComponent(lst.id)}"
                aria-label="View all ${escapeHtml(label)} albums" title="${escapeHtml(lst.name)}">
-                <div class="pub-list-card-top">
-                    <span class="pub-list-card-title">${escapeHtml(label)}</span>
-                    <span class="pub-list-card-pct">${pct}%</span>
-                </div>
-                <div class="pub-list-card-track">
-                    <div class="pub-list-card-fill" style="width:${pct}%"></div>
-                </div>
-                <div class="pub-list-card-count">
-                    <span>${lst.heard} of ${lst.total} heard</span>
-                    ${mainstream}
-                </div>
+                <span class="bar-code">${escapeHtml(label)}</span>
+                <span class="bar-count">${lst.heard}/${lst.total}</span>
+                <span class="bar-pct">${pct}%</span>
+                <span class="ledger-rule"><span class="ledger-fill" style="width:${pct}%"></span></span>
             </a>`;
     }
 
@@ -83,10 +79,26 @@ const ViewLists = (() => {
                     <h2 class="pub-group-title">${escapeHtml(name)}</h2>
                     <span class="pub-group-count">${lists.length}</span>
                 </div>
-                <div class="pub-group-grid">
-                    ${lists.map(_listCardHtml).join('')}
+                <div class="ledger-columns">
+                    ${lists.map(_listRowHtml).join('')}
                 </div>
             </section>`;
+    }
+
+    // Single-list publications (and everything in "Other") get no header of
+    // their own: they float to the top as one headerless two-column block
+    // (labels like "Apple Music 100" already name the publication).
+    // Multi-list publications keep their headed groups below.
+    function _groupsHtml(groups) {
+        // "Other" has no shelf of its own: its lists join the headerless block.
+        const floats = g => g.lists.length === 1 || g.key === OTHER_KEY;
+        const solo = groups.filter(floats).flatMap(g => g.lists);
+        const multi = groups.filter(g => !floats(g));
+        solo.sort((a, b) => (a.short_name || a.name).localeCompare(b.short_name || b.name));
+        const soloHtml = solo.length
+            ? `<section class="pub-group pub-group-solo"><div class="ledger-columns">${solo.map(_listRowHtml).join('')}</div></section>`
+            : '';
+        return soloHtml + multi.map(_groupHtml).join('');
     }
 
     function mount(container, db, params) {
@@ -110,7 +122,7 @@ const ViewLists = (() => {
                 <p class="subtitle">${formatNumber(totalLists)} curated album rankings · ${formatNumber(totalHeard)} of ${formatNumber(totalAlbums)} albums heard</p>
             </header>
 
-            ${groups.length ? groups.map(_groupHtml).join('') : `
+            ${groups.length ? _groupsHtml(groups) : `
                 <div class="empty-state">
                     <i data-lucide="list" class="app-error-icon"></i>
                     <div class="empty-state-title">No lists yet</div>

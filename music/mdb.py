@@ -7293,7 +7293,7 @@ def _stats_canonical_lists(conn, cache, vlog):
         mainstream_median = statistics.median(list_pops) if list_pops else None
         canon_lists.append({
             'id': lst['id'], 'name': lst['name'], 'short_name': lst['short_name'],
-            'source_url': lst['source_url'], 'publication': lst['publication'], 'total': lst['total_count'],
+            'source_url': lst['source_url'], 'publication': lst['publication'], 'list_type': lst['list_type'], 'total': lst['total_count'],
             'heard': heard_n, 'matched': matched_n, 'avg_completion': avg_completion,
             'mainstream_mean': mainstream_mean, 'mainstream_median': mainstream_median,
             'entries': [{

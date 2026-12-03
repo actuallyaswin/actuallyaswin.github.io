@@ -637,6 +637,7 @@ header h1 {
 .pill-rym              { --svc: #2383C6; }
 .pill-residentadvisor  { --svc: #FF4848; }
 .pill-traxsource       { --svc: #40a0ff; }
+.pill-soundcloud       { --svc: #ff5500; }
 
 :root[data-theme="light"] .pill-beatport { --svc: #007a4a; }
 :root[data-theme="light"] .pill-genius   { --svc: #7a6e00; }
@@ -706,6 +707,7 @@ header h1 {
 .pill-rym             .pill-mask { -webkit-mask-image: url('images/links/rym.svg');             mask-image: url('images/links/rym.svg'); }
 .pill-residentadvisor .pill-mask { -webkit-mask-image: url('images/links/residentadvisor.png'); mask-image: url('images/links/residentadvisor.png'); }
 .pill-traxsource      .pill-mask { -webkit-mask-image: url('images/links/traxsource.svg');      mask-image: url('images/links/traxsource.svg'); }
+.pill-soundcloud      .pill-mask { -webkit-mask-image: url('images/links/soundcloud.svg');      mask-image: url('images/links/soundcloud.svg'); }
 .pill-aoty            .pill-mask { -webkit-mask-image: url('images/links/aoty.svg');            mask-image: url('images/links/aoty.svg'); }
 
 .pill-text {
@@ -3638,8 +3640,8 @@ a.recent-play-row {
 /* When an .empty-state stands in for zero grid items, span every column
    instead of being squeezed into a single cell. grid-column applies to the
    <li> itself (the actual grid item), not the .empty-state div it wraps. */
-.image-grid > li:only-child,
-.disc-grid > li:only-child {
+.image-grid > li:only-child:is(.empty-state, :has(> .empty-state)),
+.disc-grid > li:only-child:is(.empty-state, :has(> .empty-state)) {
     grid-column: 1 / -1;
 }
 
@@ -4224,74 +4226,41 @@ footer a:hover {
     padding: 0.1rem 0.55rem;
 }
 
-.pub-group-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 1rem;
+.ledger-columns {
+    column-count: 2;
+    column-gap: 2.5rem;
 }
-
-.pub-list-card {
-    display: block;
-    background: var(--bg-secondary);
-    border-radius: 10px;
-    padding: 1rem 1.1rem;
+@media (max-width: 768px) {
+    .ledger-columns { column-count: 1; }
+}
+.ledger-row {
+    display: grid;
+    grid-template-columns: 1fr max-content 3rem;
+    column-gap: 0.5rem;
+    align-items: baseline;
+    padding: 0.45rem 0 0.5rem;
+    position: relative;
     color: inherit;
     text-decoration: none;
-    transition: background 0.12s;
+    break-inside: avoid;
 }
-.pub-list-card:hover { background: var(--bg-tertiary); }
-
-.pub-list-card-top {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
-    margin-bottom: 0.6rem;
-}
-
-.pub-list-card-title {
-    font-size: 0.92rem;
-    font-weight: 600;
-    line-height: 1.3;
-}
-
-.pub-list-card-pct {
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: var(--primary);
-    flex-shrink: 0;
-}
-
-.pub-list-card-track {
-    height: 4px;
-    border-radius: 2px;
+.ledger-row:hover .bar-code { color: var(--primary); }
+.ledger-row .bar-code { overflow: hidden; text-overflow: ellipsis; }
+/* hairline rule across the row bottom; the fill is 2px so progress reads
+   as a slightly heavier stroke on the same line */
+.ledger-rule {
+    grid-column: 1 / -1;
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 1px;
     background: var(--border);
-    overflow: hidden;
-    margin-bottom: 0.5rem;
 }
-
-.pub-list-card-fill {
-    height: 100%;
+.ledger-fill {
+    position: absolute;
+    left: 0; bottom: 0;
+    height: 2px;
     background: var(--primary);
-    border-radius: 2px;
 }
-
-.pub-list-card-count {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    font-size: 0.75rem;
-    color: var(--text-tertiary);
-}
-
-.pub-list-card-mainstream {
-    display: flex;
-    align-items: center;
-    gap: 0.2rem;
-    flex-shrink: 0;
-}
-.pub-list-card-mainstream i { width: 12px; height: 12px; }
 
 .sort-btn:disabled {
     opacity: 0.4;

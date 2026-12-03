@@ -103,7 +103,7 @@ const ViewStats = (() => {
             desc: 'Albums you keep coming back to but have never finished.',
         },
         canonicalLists: {
-            title: 'Canonical Lists',
+            title: 'Editorial Lists',
             desc: 'Progress against curated all-time album rankings.',
         },
         relistened: {
@@ -444,7 +444,7 @@ const ViewStats = (() => {
         return _section('completion', rowsHtml, true);
     }
 
-    // ── Canonical Lists (RS500, etc.) ───────────────────────────────────────
+    // ── Editorial Lists (RS500, etc.; all-time only) ───────────────────────────────────────
     // Row-based (not a donut grid) so this scales past a handful of lists --
     // sorted alphabetically by name (not completion %) so lists from the same
     // publisher (multiple RS/Pitchfork/Complex lists) stay grouped together
@@ -453,8 +453,10 @@ const ViewStats = (() => {
     // the single alphabetized order flows continuously column-to-column and
     // collapses to one column on mobile with no leftover gap.
     function _canonicalListsSection() {
-        const lists = _cache('canonicalLists');
-        if (!lists || !lists.length) return '';
+        // Annual (year-end) lists live on the Lists page only; they'd swamp
+        // this section with dozens of near-identical rows.
+        const lists = (_cache('canonicalLists') || []).filter(l => l.list_type !== 'annual');
+        if (!lists.length) return '';
 
         const sorted = [...lists].sort((a, b) =>
             (a.short_name || a.name).localeCompare(b.short_name || b.name));

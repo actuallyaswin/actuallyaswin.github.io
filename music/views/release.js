@@ -669,6 +669,9 @@ const ViewRelease = (() => {
             if (extLinks.get(13))
                 html += renderLinkPill('traxsource', extLinks.get(13), 'Traxsource');
 
+            if (extLinks.get(14))
+                html += renderLinkPill('soundcloud', extLinks.get(14), 'SoundCloud');
+
             // ── Purchase ─────────────────────────────────────────────────
             if (extLinks.get(6))
                 html += renderLinkPill('bandcamp', extLinks.get(6), 'Bandcamp');

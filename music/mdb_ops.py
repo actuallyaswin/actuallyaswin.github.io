@@ -55,6 +55,8 @@ EL_SVC_RYM              = 11
 EL_SVC_RESIDENT_ADVISOR = 12
 # link_value = full traxsource.com track/artist URL
 EL_SVC_TRAXSOURCE       = 13
+# link_value = full soundcloud.com profile/track URL (unofficial/free releases)
+EL_SVC_SOUNDCLOUD       = 14
 
 # ── ULID / slug ────────────────────────────────────────────────────────────────
 
@@ -161,6 +163,25 @@ def unique_slug(base: str, existing: set, fallback: str = 'artist') -> str:
     return slug
 
 
+def release_slug(cur, title: str, primary_artist_id: 'str | None', year: 'int | None' = None,
+                 mbid: 'str | None' = None) -> str:
+    """Globally unique release slug. A bare title slug is used only while no other
+    artist's release shares that title or slug; otherwise it is prefixed with the
+    artist slug ('2pac-greatest-hits'). Titles with no Latin letters use
+    '{artist}-{year}'. Same-artist clashes fall back to a numeric suffix."""
+    base = latin_release_slug_base(title, mbid=mbid)
+    existing = {r[0] for r in cur.execute('SELECT slug FROM releases').fetchall()}
+    contested = bool(base) and (
+        base in existing or cur.execute(
+            'SELECT 1 FROM releases WHERE lower(title) = lower(?) AND primary_artist_id IS NOT ? LIMIT 1',
+            (title, primary_artist_id)).fetchone())
+    if base and not contested:
+        return base
+    row = cur.execute('SELECT slug FROM artists WHERE id = ?', (primary_artist_id,)).fetchone()
+    aslug = (row[0] if row and row[0] else 'various')
+    return unique_slug(f"{aslug}-{base or year or 'release'}", existing, fallback='release')
+
+
 # ── .env ──────────────────────────────────────────────────────────────────────
 
 def load_dotenv() -> None:
@@ -210,6 +231,7 @@ CREATE TABLE IF NOT EXISTS artists (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS artists_aoty_id ON artists(aoty_id) WHERE aoty_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS artists_slug    ON artists(slug)    WHERE slug    IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS releases_slug_uniq ON releases(slug);
 CREATE TABLE IF NOT EXISTS artist_aliases (
     artist_id  TEXT NOT NULL REFERENCES artists(id) ON DELETE CASCADE,
     alias      TEXT NOT NULL,
@@ -483,6 +505,7 @@ CREATE TABLE IF NOT EXISTS canonical_lists (
     source_url   TEXT,
     total_count  INTEGER NOT NULL,
     publication  TEXT,               -- groups lists on the Lists page, e.g. 'rollingstone', 'pitchfork', 'other'
+    list_type    TEXT NOT NULL DEFAULT 'all-time' CHECK (list_type IN ('all-time','annual')),  -- 'annual' = year-end lists (hidden from the Stats section)
     created_at   INTEGER,
     updated_at   INTEGER
 );
@@ -628,6 +651,7 @@ def init_schema(conn: sqlite3.Connection) -> None:
         "ALTER TABLE collection_items ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE collection_item_media ADD COLUMN image_url TEXT",
         "ALTER TABLE canonical_lists ADD COLUMN publication TEXT",
+        "ALTER TABLE canonical_lists ADD COLUMN list_type TEXT NOT NULL DEFAULT 'all-time' CHECK (list_type IN ('all-time','annual'))",
         # is_supergroup was superseded by the more general secondary_type
         # column (which also covers 'virtual'/'standup') and no view ever
         # read it — make_prod_db.py was already stripping it from every
@@ -1169,9 +1193,7 @@ def upsert_release(cur, sp_album: dict, primary_artist_id: str) -> 'tuple[str, b
         )
         return row['id'], False
 
-    base       = latin_release_slug_base(clean_title)
-    existing   = {r[0] for r in cur.execute('SELECT slug FROM releases').fetchall()}
-    slug       = unique_slug(base, existing, fallback='release')
+    slug       = release_slug(cur, clean_title, primary_artist_id)
     release_id = new_ulid()
     cur.execute(
         'INSERT INTO releases (id, slug, title, primary_artist_id, type, type_secondary,'
@@ -1384,9 +1406,7 @@ def upsert_release_mb(cur, mb_data: dict, primary_artist_id: 'str | None',
             )
         return row['id'], False
 
-    base     = latin_release_slug_base(title, mbid=mbid)
-    existing = {r[0] for r in cur.execute('SELECT slug FROM releases').fetchall()}
-    slug       = unique_slug(base, existing, fallback='release')
+    slug       = release_slug(cur, title, primary_artist_id, mbid=mbid)
     release_id = new_ulid()
     cur.execute(
         'INSERT INTO releases (id, slug, title, primary_artist_id, type, type_secondary,'
@@ -1443,9 +1463,7 @@ def upsert_release_beatport(cur, beatport_id: int, title: str,
         return release_id, False
 
     rel_year   = int(date_raw[:4]) if date_raw and date_raw[:4].isdigit() else None
-    base       = latin_release_slug_base(title)
-    existing   = {r[0] for r in cur.execute('SELECT slug FROM releases').fetchall()}
-    slug       = unique_slug(base, existing, fallback='release')
+    slug       = release_slug(cur, title, primary_artist_id, year=rel_year)
     release_id = new_ulid()
     cur.execute(
         'INSERT INTO releases (id, slug, title, primary_artist_id, type,'

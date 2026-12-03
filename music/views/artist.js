@@ -331,6 +331,7 @@ const ViewArtist = (() => {
             if (extLinks.get(5))    phtml += renderLinkPill('tidal',       `https://tidal.com/browse/artist/${extLinks.get(5)}`, 'Tidal');
             if (extLinks.get(7))    phtml += renderLinkPill('beatport',    `https://www.beatport.com/artist/-/${extLinks.get(7)}`, 'Beatport');
             if (extLinks.get(13))   phtml += renderLinkPill('traxsource',  extLinks.get(13), 'Traxsource');
+            if (extLinks.get(14))   phtml += renderLinkPill('soundcloud',  extLinks.get(14), 'SoundCloud');
             if (extLinks.get(6))    phtml += renderLinkPill('bandcamp',    extLinks.get(6), 'Bandcamp');
             if (mbid)               phtml += renderLinkPill('musicbrainz', `https://musicbrainz.org/artist/${mbid}`, 'MusicBrainz');
             if (wikiPageId)         phtml += renderLinkPill('wikipedia',   wikipediaHref(wikiPageId), 'Wikipedia');

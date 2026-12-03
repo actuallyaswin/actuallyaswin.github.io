@@ -385,7 +385,7 @@ const ViewHome = (() => {
         // more useful home-page teaser than newest/alphabetical, since it
         // surfaces the list closest to a satisfying "done" moment.
         const preview = [...lists]
-            .filter(l => l.total > 0)
+            .filter(l => l.total > 0 && l.list_type !== 'annual')
             .sort((a, b) => (b.heard / b.total) - (a.heard / a.total))
             .slice(0, 9);
 

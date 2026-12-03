@@ -54,6 +54,7 @@ from mdb_ops import (
     new_ulid,
     slugify,
     latin_slug_base,
+    release_slug,
     latin_release_slug_base,
     unique_slug,
     EL_RELEASE,
@@ -1178,12 +1179,8 @@ def upsert_release_mdb(cur: sqlite3.Cursor,
         created = False
     else:
         release_id = new_ulid()
-        base = latin_release_slug_base(release.title, mbid=release.mbid)
-        existing = {r[0] for r in cur.execute(
-            'SELECT slug FROM releases WHERE primary_artist_id IS ?',
-            (primary_artist_id,)
-        ).fetchall()}
-        slug = unique_slug(base, existing, fallback='release')
+        slug = release_slug(cur, release.title, primary_artist_id,
+                            year=rel_year, mbid=release.mbid)
         cur.execute(
             'INSERT INTO releases (id, slug, title, primary_artist_id, type, type_secondary,'
             ' release_date, release_year, date_source, label, spotify_id, mbid,'
