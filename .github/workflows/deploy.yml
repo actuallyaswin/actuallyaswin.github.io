@@ -67,18 +67,18 @@ jobs:
           find music js -name '*.js' -print0 | xargs -0 -n1 node --check
           echo "JS syntax OK"
 
-      # The Justfile documents this exact failure: a truncated or stale gzip
+      # The Justfile documents this exact failure: a truncated or stale xz
       # yields a cryptic sql.js "Extra bytes past the end" error in the browser
       # with no other symptom. Fail the deploy instead of shipping it.
       - name: Verify database integrity
         run: |
           set -euo pipefail
-          DB=music/master_prod.sqlite.gz
+          DB=music/master_prod.sqlite.xz
           test -f "$DB" || { echo "::error::$DB is missing"; exit 1; }
 
-          gzip -t "$DB" || { echo "::error::$DB failed gzip integrity check"; exit 1; }
+          xz -t "$DB" || { echo "::error::$DB failed xz integrity check"; exit 1; }
 
-          gzip -dc "$DB" > /tmp/prod.sqlite
+          xz -dc "$DB" > /tmp/prod.sqlite
 
           INTEGRITY=$(sqlite3 /tmp/prod.sqlite 'PRAGMA integrity_check;')
           echo "integrity_check: $INTEGRITY"

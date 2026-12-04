@@ -65,6 +65,27 @@ def _strip(conn):
         pass  # no settings table in this schema version
 
 
+def _drop_banned_listens(conn):
+    """Remove scrobbles that are banned from all statistics; returns the count.
+
+    Banned = flagged listens.hidden = 1, or a track on a release whose primary
+    artist is hidden (kids-music artists are hidden wholesale, so scrobbles
+    matched later are covered without re-flagging). Master keeps them; the SPA
+    never sees them, so no view's timeline, recent plays or totals can show them.
+    """
+    cur = conn.execute('''
+        DELETE FROM listens
+        WHERE hidden = 1
+           OR track_id IN (
+               SELECT t.id FROM tracks t
+               JOIN releases r ON r.id = t.release_id
+               JOIN artists  a ON a.id = r.primary_artist_id
+               WHERE a.hidden = 1
+           )
+    ''')
+    return cur.rowcount
+
+
 def _verify(src_counts, dest_conn):
     """Fail loudly rather than shipping a bad database."""
     problems = []
@@ -133,6 +154,10 @@ def main():
     try:
         src_counts = _row_counts(dest_conn)
         _strip(dest_conn)
+        banned = _drop_banned_listens(dest_conn)
+        # Deliberately removed rows must not trip the row-count check below.
+        src_counts['listens'] -= banned
+        print(f'banned listens dropped from prod: {banned:,}')
         dest_conn.commit()
         dest_conn.execute('VACUUM')
 

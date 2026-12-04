@@ -56,7 +56,7 @@ verify-build:
     (cd "$tmp_worktree" && bundle exec jekyll build --destination /tmp/_site_verify)
     echo "Build OK — output at /tmp/_site_verify"
 
-# Checkpoint the music DB: regenerate master_prod.sqlite.gz (the stripped
+# Checkpoint the music DB: regenerate master_prod.sqlite.xz (the stripped
 # copy the SPA fetches) and rebuild _site/ so the served copy never goes
 # stale relative to it. A stale or truncated _site/ copy produces a cryptic
 # sql.js "Extra bytes past the end" error in the browser with no other
@@ -77,7 +77,7 @@ turso-push:
     cd music && sqlite3 master.sqlite "PRAGMA wal_checkpoint(TRUNCATE);"
     cd music && {{mdb_python}} turso_push.py
 
-# Fast path for local dev: regenerate master_prod.sqlite.gz and drop it
+# Fast path for local dev: regenerate master_prod.sqlite.xz and drop it
 # straight into the already-built _site/, skipping certs/stats refresh and
 # the full `jekyll build` — just enough to see a master.sqlite edit reflected
 # at localhost:4000 without the ~10s round trip db-checkpoint does. Requires
@@ -88,9 +88,9 @@ turso-push:
 # db-checkpoint for those, or before committing/deploying.
 db-refresh:
     cd music && {{mdb_python}} make_prod_db.py
-    cd music && gzip -k -f -9 master_prod.sqlite
-    cp music/master_prod.sqlite.gz _site/music/master_prod.sqlite.gz
-    @echo "Refreshed _site/music/master_prod.sqlite.gz (dev-server fast path — run db-checkpoint before deploying)"
+    cd music && xz -k -f --lzma2=preset=9e,dict=32MiB master_prod.sqlite
+    cp music/master_prod.sqlite.xz _site/music/master_prod.sqlite.xz
+    @echo "Refreshed _site/music/master_prod.sqlite.xz (dev-server fast path — run db-checkpoint before deploying)"
 
 # Open an interactive sqlite3 shell on the music DB.
 db-shell:
@@ -99,13 +99,13 @@ db-shell:
 mdb_python := `which python3`
 
 # Fetch new Last.fm scrobbles. Always checkpoints the DB afterward (even on
-# quit/Ctrl-C) so master_prod.sqlite.gz never goes stale relative to the SPA.
+# quit/Ctrl-C) so master_prod.sqlite.xz never goes stale relative to the SPA.
 music-fetch *ARGS:
     -cd music && {{mdb_python}} sync.py fetch {{ARGS}}
     @just db-checkpoint
 
 # Interactively match unresolved scrobbles to tracks. Always checkpoints the
-# DB afterward (even on quit/Ctrl-C) so master_prod.sqlite.gz never goes stale
+# DB afterward (even on quit/Ctrl-C) so master_prod.sqlite.xz never goes stale
 # relative to the SPA.
 music-match *ARGS:
     -cd music && {{mdb_python}} sync.py match {{ARGS}}

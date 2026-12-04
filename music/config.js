@@ -1,30 +1,38 @@
 const DB_CONFIG = {
-    // The gzipped DB is ~18 MB (≈47 MB decompressed), which is ~14 s on good
-    // 4G. The fetch stream already carries the byte counts needed for a
-    // progress indicator, so surface them rather than discarding them —
-    // otherwise the user stares at a static string for the whole download.
-    async fetchDatabase(onProgress) {
-        const gz = await fetch('master_prod.sqlite.gz');
-        if (!gz.ok) throw new Error(`Failed to load database: ${gz.status} ${gz.statusText}`);
+    // The DB is shipped as .xz (~24 MB; ≈125 MB decompressed), built by
+    // `xz --lzma2=preset=9e,dict=32MiB` (see mdb.py checkpoint / `just
+    // db-refresh`). That's ~half the size of the gzip it replaced. GitHub
+    // Pages can't set Content-Encoding for it, so it's decoded in the browser
+    // with the vendored xz-decompress wasm (/js/xz-decompress.min.js).
+    //
+    // Fetch + decode run in db-worker.js, not here: the wasm decoder is
+    // synchronous, and on the main thread it blocks painting so the progress
+    // bar freezes. The worker reports compressed-bytes progress instead.
+    fetchDatabase(onProgress) {
+        return new Promise((resolve, reject) => {
+            const lib = document.querySelector('script[src*="xz-decompress"]');
+            if (!lib) { reject(new Error('xz-decompress script tag missing')); return; }
 
-        let stream = gz.body;
-
-        if (typeof onProgress === 'function' && stream) {
-            // Content-Length is the *compressed* size; approximate when the
-            // header is missing (e.g. chunked transfer) so the bar still moves.
-            const total = Number(gz.headers.get('content-length')) || 18_000_000;
-            let loaded = 0;
-            stream = stream.pipeThrough(new TransformStream({
-                transform(chunk, controller) {
-                    loaded += chunk.byteLength;
-                    onProgress(Math.min(loaded / total, 1), loaded, total);
-                    controller.enqueue(chunk);
-                },
-            }));
-        }
-
-        return new Response(
-            stream.pipeThrough(new DecompressionStream('gzip'))
-        ).arrayBuffer();
+            const worker = new Worker('db-worker.js');
+            worker.onmessage = ({ data }) => {
+                if (data.type === 'progress') {
+                    if (typeof onProgress === 'function') {
+                        onProgress(Math.min(data.loaded / data.total, 1), data.loaded, data.total);
+                    }
+                    return;
+                }
+                worker.terminate();
+                if (data.type === 'done') resolve(data.buffer);
+                else reject(new Error(data.message));
+            };
+            worker.onerror = (e) => {
+                worker.terminate();
+                reject(new Error(e.message || 'Database worker failed'));
+            };
+            worker.postMessage({
+                dbUrl: new URL('master_prod.sqlite.xz', document.baseURI).href,
+                libUrl: lib.src,
+            });
+        });
     },
 };

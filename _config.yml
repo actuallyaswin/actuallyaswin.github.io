@@ -26,9 +26,9 @@ kramdown:
 # music/*.py, *.md, *.csv, *.json, *.ipynb, *.sh are the Python CLI toolchain,
 # working notes, and scratch data behind music/ — not part of the public SPA
 # Jekyll's exclude entries prefix-match, so `music/master_prod.sqlite` also
-# matches `…sqlite.gz` — which the SPA does need. include: takes precedence.
+# matches `…sqlite.xz` — which the SPA does need. include: takes precedence.
 include:
-  - music/master_prod.sqlite.gz
+  - music/master_prod.sqlite.xz
 
 exclude:
   - music_editor/
@@ -53,7 +53,7 @@ exclude:
   - music/master.sqlite-wal
   - music/master.sqlite-shm
   # The uncompressed prod DB is 45 MB and nothing fetches it: config.js reads
-  # the .gz. Keep both master.sqlite and master_prod.sqlite excluded.
+  # the .xz. Keep both master.sqlite and master_prod.sqlite excluded.
   - music/master_prod.sqlite
   - music/master_prod.sqlite-wal
   - music/master_prod.sqlite-shm

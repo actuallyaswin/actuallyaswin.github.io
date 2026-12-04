@@ -28,7 +28,7 @@ music/listening_history.sqlite
 music/listening_history_overrides.sqlite
 
 # Working DB — mirrored to Turso via turso_push.py instead of git/LFS
-# (master_prod.sqlite.gz is still committed; it's what the SPA fetches).
+# (master_prod.sqlite.xz is still committed; it's what the SPA fetches).
 # Unanchored so a stray root-level master.sqlite — which SQLite creates when a
 # script is run from the wrong cwd — can't be committed by accident.
 master.sqlite
@@ -43,7 +43,7 @@ music/master.sqlite-shm
 master.sqlite.bak-*
 music/master.sqlite.bak-*
 
-# Uncompressed prod DB: 45 MB that nothing fetches (config.js reads the .gz).
+# Uncompressed prod DB: 45 MB that nothing fetches (config.js reads the .xz).
 # Tracking it also adds ~60 MB to git history on every data refresh.
 music/master_prod.sqlite
 music/master_prod.sqlite-wal

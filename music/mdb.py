@@ -7854,7 +7854,7 @@ def _print_fk_violations(fk: list, message: str, color: str = 'yellow') -> None:
 
 def cmd_checkpoint(args):
     """Run the full publish pipeline: genres → certs → optimize → stats →
-    wal-checkpoint → integrity → make_prod_db → gzip → jekyll build → verify.
+    wal-checkpoint → integrity → make_prod_db → xz → jekyll build → verify.
 
     Run this after a batch of imports; skipping a step leaves the frontend
     serving a stale or truncated database.
@@ -7959,10 +7959,12 @@ def cmd_checkpoint(args):
         console.print('[red]make_prod_db.py failed — aborting checkpoint.[/red]')
         sys.exit(1)
 
-    _step('8/10  gzip master_prod.sqlite')
-    r = subprocess.run(['gzip', '-k', '-f', '-9', 'master_prod.sqlite'], cwd=music_dir)
+    _step('8/10  xz master_prod.sqlite')
+    # 32 MiB dict: ~48% smaller than gzip; 64 MiB gains only another ~1 MB.
+    r = subprocess.run(['xz', '-k', '-f', '--lzma2=preset=9e,dict=32MiB', 'master_prod.sqlite'],
+                       cwd=music_dir)
     if r.returncode != 0:
-        console.print('[red]gzip failed — aborting checkpoint.[/red]')
+        console.print('[red]xz failed — aborting checkpoint.[/red]')
         sys.exit(1)
 
     if args.skip_jekyll:
@@ -7976,14 +7978,14 @@ def cmd_checkpoint(args):
         console.print('[red]jekyll build failed — aborting checkpoint.[/red]')
         sys.exit(1)
 
-    _step('10/10  verify gzip matches _site')
-    src  = os.path.join(music_dir, 'master_prod.sqlite.gz')
-    dest = os.path.join(site_dir, 'music', 'master_prod.sqlite.gz')
+    _step('10/10  verify xz matches _site')
+    src  = os.path.join(music_dir, 'master_prod.sqlite.xz')
+    dest = os.path.join(site_dir, 'music', 'master_prod.sqlite.xz')
     r = subprocess.run(['cmp', src, dest])
     if r.returncode == 0:
-        console.print('[bold green]✓ Checkpoint complete — gzip matches _site.[/bold green]')
+        console.print('[bold green]✓ Checkpoint complete — xz matches _site.[/bold green]')
     else:
-        console.print('[red]gzip does NOT match _site — investigate before publishing.[/red]')
+        console.print('[red]xz does NOT match _site — investigate before publishing.[/red]')
         sys.exit(1)
 
 
@@ -9954,9 +9956,9 @@ def main():
     p_adminpin.add_argument('--db', metavar='PATH', help='Path to master.sqlite')
     p_adminpin.set_defaults(func=cmd_admin_pin)
 
-    p_checkpoint = sub.add_parser('checkpoint', help='Run the full publish pipeline (certs, stats, wal-checkpoint, integrity, prod-db, gzip, jekyll build, verify)')
+    p_checkpoint = sub.add_parser('checkpoint', help='Run the full publish pipeline (certs, stats, wal-checkpoint, integrity, prod-db, xz, jekyll build, verify)')
     p_checkpoint.add_argument('--skip-jekyll', action='store_true',
-                              help='Stop after gzip; skip jekyll build + _site verification')
+                              help='Stop after xz; skip jekyll build + _site verification')
     p_checkpoint.add_argument('--db', metavar='PATH')
     p_checkpoint.set_defaults(func=cmd_checkpoint)
 
